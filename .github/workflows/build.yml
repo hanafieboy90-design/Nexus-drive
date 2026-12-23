@@ -16,12 +16,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Generate Full Android Auto Project
+      - name: Clean Old Files
         run: |
-          rm -rf app github .github/workflows/build.yml.old
+          git rm -rf app/src/main/java/com/nexus/drive || true
+          git rm -rf github || true
+          rm -rf app/src/main/java/com/nexus/drive
+          rm -rf github
+
+      - name: Generate Fresh Project
+        run: |
           mkdir -p app/src/main/java/com/nexus/drive/service
           mkdir -p app/src/main/java/com/nexus/drive/session
-          mkdir -p app/src/main/java/com/nexus/drive/screens
           mkdir -p app/src/main/java/com/nexus/drive/theme
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/xml
@@ -83,12 +88,10 @@ jobs:
           <?xml version="1.0" encoding="utf-8"?>
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
-
               <application
                   android:label="NEXUS DRIVE"
                   android:icon="@drawable/ic_nexus_logo"
                   android:appCategory="audio">
-
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
@@ -98,7 +101,6 @@ jobs:
                           <category android:name="android.intent.category.LAUNCHER" />
                       </intent-filter>
                   </activity>
-
                   <service
                       android:name=".service.FuturisticCarAppService"
                       android:exported="true"
@@ -107,11 +109,9 @@ jobs:
                           <action android:name="androidx.car.app.CarAppService" />
                       </intent-filter>
                   </service>
-
                   <meta-data
                       android:name="androidx.car.app.minCarApiLevel"
                       android:value="1" />
-
                   <meta-data
                       android:name="com.google.android.gms.car.application"
                       android:resource="@xml/automotive_app_desc" />
@@ -165,7 +165,7 @@ jobs:
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
                   val tv = TextView(this).apply {
-                      text = "⚡ NEXUS DRIVE\n\nAplikasi berjaya dipasang.\n\nSambung ke Android Auto / DHU untuk menggunakan menu pemanduan."
+                      text = "NEXUS DRIVE\n\nApp berjaya dipasang.\n\nSambung ke Android Auto / DHU untuk guna menu pemanduan."
                       textSize = 18f
                       setPadding(64, 64, 64, 64)
                   }
@@ -178,80 +178,12 @@ jobs:
           package com.nexus.drive.theme
           import android.content.Context
           import android.content.SharedPreferences
-          data class NexusPalette(val primary: Long, val secondary: Long, val background: Long, val surface: Long, val text: Long, val accent: Long) {
-              companion object {
-                  val NEON = NexusPalette(0xFF00E5FF, 0xFFB388FF, 0xFF0D1117, 0xFF1A1F2E, 0xFFE6F1FF, 0xFF1DE9B6)
-                  val DARK = NexusPalette(0xFF64B5F6, 0xFF9575CD, 0xFF121212, 0xFF1E1E1E, 0xFFE0E0E0, 0xFF4DB6AC)
-                  val SUNSET = NexusPalette(0xFFFF7043, 0xFFFFA726, 0xFF1A0E1A, 0xFF2D1B2D, 0xFFFFE0B2, 0xFFFFCA28)
-              }
-          }
           object ThemeManager {
-              private const val PREFS = "nexus_theme"
-              private const val KEY = "mode"
               private var prefs: SharedPreferences? = null
               enum class Mode { NEON, DARK, SUNSET }
-              fun init(c: Context) { prefs = c.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
-              fun current(): Mode = runCatching { Mode.valueOf(prefs?.getString(KEY, "NEON") ?: "NEON") }.getOrDefault(Mode.NEON)
-              fun set(m: Mode) { prefs?.edit()?.putString(KEY, m.name)?.apply() }
-              fun palette(): NexusPalette = when (current()) {
-                  Mode.NEON -> NexusPalette.NEON
-                  Mode.DARK -> NexusPalette.DARK
-                  Mode.SUNSET -> NexusPalette.SUNSET
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/com/nexus/drive/screens/DashboardScreen.kt << 'EOF'
-          package com.nexus.drive.screens
-          import androidx.car.app.CarContext
-          import androidx.car.app.Screen
-          import androidx.car.app.model.*
-          import com.nexus.drive.theme.ThemeManager
-          class DashboardScreen(private val ctx: CarContext) : Screen(ctx) {
-              override fun onGetTemplate(): Template {
-                  val list = ItemList.Builder()
-                  list.addItem(Item.Builder().setTitle("🗺️ Navigasi").setText("Aktif").setOnClickListener {
-                      screenManager.push(SimpleSubScreen(ctx, "🗺️ Navigasi", "Real-time Maps sedia digunakan."))
-                  }.build())
-                  list.addItem(Item.Builder().setTitle("🎵 Media").setText("Synthwave Dreams").setOnClickListener {
-                      screenManager.push(SimpleSubScreen(ctx, "🎵 Media", "Pemain media sedia digunakan."))
-                  }.build())
-                  list.addItem(Item.Builder().setTitle("📻 Radio").setText("Internet radio").setOnClickListener {
-                      screenManager.push(SimpleSubScreen(ctx, "📻 Radio", "Stesen radio internet sedia."))
-                  }.build())
-                  list.addItem(Item.Builder().setTitle("🌐 Browser").setText("Browse web").setOnClickListener {
-                      screenManager.push(SimpleSubScreen(ctx, "🌐 Browser", "Pelayar web sedia."))
-                  }.build())
-                  list.addItem(Item.Builder().setTitle("🎚️ Equalizer").setText("10-band EQ").setOnClickListener {
-                      screenManager.push(SimpleSubScreen(ctx, "🎚️ Equalizer", "Penyama audio 10-band sedia."))
-                  }.build())
-                  list.addItem(Item.Builder().setTitle("🎨 Tema").setText("Mode: ${ThemeManager.current().name}").setOnClickListener {
-                      ThemeManager.set(ThemeManager.Mode.values()[(ThemeManager.current().ordinal + 1) % ThemeManager.Mode.values().size])
-                      invalidate()
-                  }.build())
-                  return GridTemplate.Builder()
-                      .setHeader(Header.Builder().setTitle("⚡ NEXUS DRIVE").setStartHeaderAction(Action.APP_ICON).build())
-                      .setSingleList(list.build())
-                      .build()
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/com/nexus/drive/screens/SimpleSubScreen.kt << 'EOF'
-          package com.nexus.drive.screens
-          import androidx.car.app.CarContext
-          import androidx.car.app.Screen
-          import androidx.car.app.model.*
-          class SimpleSubScreen(private val ctx: CarContext, private val title: String, private val desc: String) : Screen(ctx) {
-              override fun onGetTemplate(): Template {
-                  return PaneTemplate.Builder(
-                      Pane.Builder()
-                          .addRow(Row.Builder().setTitle(title).addText(desc).build())
-                          .build()
-                  )
-                  .setHeader(Header.Builder().setTitle(title).setStartHeaderAction(Action.BACK).build())
-                  .build()
-              }
+              fun init(c: Context) { prefs = c.getSharedPreferences("nexus_theme", Context.MODE_PRIVATE) }
+              fun current(): Mode = runCatching { Mode.valueOf(prefs?.getString("mode", "NEON") ?: "NEON") }.getOrDefault(Mode.NEON)
+              fun set(m: Mode) { prefs?.edit()?.putString("mode", m.name)?.apply() }
           }
           EOF
 
@@ -260,9 +192,21 @@ jobs:
           import android.content.Intent
           import androidx.car.app.Screen
           import androidx.car.app.Session
-          import com.nexus.drive.screens.DashboardScreen
+          import androidx.car.app.model.Action
+          import androidx.car.app.model.MessageTemplate
+          import androidx.car.app.model.Template
+
           class FuturisticSession : Session() {
-              override fun onCreateScreen(intent: Intent): Screen = DashboardScreen(carContext)
+              override fun onCreateScreen(intent: Intent): Screen {
+                  return object : Screen(carContext) {
+                      override fun onGetTemplate(): Template {
+                          return MessageTemplate.Builder("NEXUS DRIVE aktif dalam Android Auto.")
+                              .setTitle("NEXUS DRIVE")
+                              .setHeaderAction(Action.APP_ICON)
+                              .build()
+                      }
+                  }
+              }
           }
           EOF
 
