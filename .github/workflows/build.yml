@@ -1,4 +1,4 @@
-name: Build Full NEXUS DRIVE Functional APK
+name: Build Full NEXUS DRIVE APK
 
 on:
   push:
@@ -16,13 +16,9 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Clean Old Files
+      - name: Generate & Build Full Project
         run: |
-          git rm -rf app/src/main/java/com/nexus/drive || true
-          rm -rf app/src/main/java/com/nexus/drive github
-
-      - name: Generate Full Functional Project
-        run: |
+          rm -rf app github
           mkdir -p app/src/main/java/com/nexus/drive/service
           mkdir -p app/src/main/java/com/nexus/drive/session
           mkdir -p app/src/main/java/com/nexus/drive/theme
@@ -168,10 +164,10 @@ jobs:
           import android.graphics.Color
           object ThemeManager {
               private var prefs: SharedPreferences? = null
-              enum class Mode(val primary: Int, val secondary: Int, val background: Int, val surface: Int, val text: Int, val accent: Int) {
-                  NEON(Color.parseColor("#00E5FF"), Color.parseColor("#B388FF"), Color.parseColor("#0D1117"), Color.parseColor("#1A1F2E"), Color.parseColor("#E6F1FF"), Color.parseColor("#1DE9B6")),
-                  SUNSET(Color.parseColor("#FF7043"), Color.parseColor("#FFA726"), Color.parseColor("#1A0E1A"), Color.parseColor("#2D1B2D"), Color.parseColor("#FFE0B2"), Color.parseColor("#FFCA28")),
-                  DARK(Color.parseColor("#64B5F6"), Color.parseColor("#9575CD"), Color.parseColor("#121212"), Color.parseColor("#1E1E1E"), Color.parseColor("#E0E0E0"), Color.parseColor("#4DB6AC"))
+              enum class Mode(val primary: Int, val background: Int, val text: Int, val accent: Int) {
+                  NEON(Color.parseColor("#00E5FF"), Color.parseColor("#0D1117"), Color.parseColor("#E6F1FF"), Color.parseColor("#1DE9B6")),
+                  SUNSET(Color.parseColor("#FF7043"), Color.parseColor("#1A0E1A"), Color.parseColor("#FFE0B2"), Color.parseColor("#FFCA28")),
+                  DARK(Color.parseColor("#64B5F6"), Color.parseColor("#121212"), Color.parseColor("#E0E0E0"), Color.parseColor("#4DB6AC"))
               }
               fun init(c: Context) { prefs = c.getSharedPreferences("nexus_theme", Context.MODE_PRIVATE) }
               fun current(): Mode = runCatching { Mode.valueOf(prefs?.getString("mode", "NEON") ?: "NEON") }.getOrDefault(Mode.NEON)
@@ -197,7 +193,7 @@ jobs:
               private var player: ExoPlayer? = null
               private var playing = false
               private var eqBass = 50
-              private var currentScreen = "home"
+              private var screen = "home"
 
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
@@ -212,113 +208,74 @@ jobs:
                       setBackgroundColor(th.background)
                       setPadding(40, 60, 40, 40)
                   }
-
                   root.addView(TextView(this).apply {
-                      text = if (currentScreen == "home") "⚡ NEXUS DRIVE" else "‹ ${currentScreen.uppercase()}"
+                      text = if (screen == "home") "⚡ NEXUS DRIVE" else "‹ ${screen.uppercase()}"
                       textSize = 26f
                       setTextColor(th.primary)
                       setTypeface(null, Typeface.BOLD)
                       setPadding(0, 0, 0, 16)
-                      setOnClickListener { currentScreen = "home"; render() }
+                      setOnClickListener { screen = "home"; render() }
                   })
-
                   root.addView(TextView(this).apply {
                       text = "Mode: ${th.name} • Android Auto HUD"
                       textSize = 13f
                       setTextColor(th.accent)
                       setPadding(0, 0, 0, 30)
                   })
-
-                  when (currentScreen) {
-                      "home" -> renderHome(root, th)
-                      "Navigasi" -> renderNavigation(root, th)
-                      "Media" -> renderMedia(root, th)
-                      "Radio" -> renderRadio(root, th)
-                      "Browser" -> renderBrowser(root, th)
-                      "Equalizer" -> renderEqualizer(root, th)
-                      "Tema" -> renderTheme(root, th)
+                  when (screen) {
+                      "home" -> {
+                          root.addView(card(th, "🗺️ Navigasi", "Bandung • 135 minit") { screen = "Navigasi"; render() })
+                          root.addView(card(th, "🎵 Media", "Synthwave Dreams") { screen = "Media"; render() })
+                          root.addView(card(th, "📻 Radio", "Radio Malaysia") { screen = "Radio"; render() })
+                          root.addView(card(th, "🌐 Browser", "Google • YouTube") { screen = "Browser"; render() })
+                          root.addView(card(th, "🎚️ Equalizer", "Bass: $eqBass%") { screen = "Equalizer"; render() })
+                          root.addView(card(th, "🎨 Tema", "Tukar warna UI") { screen = "Tema"; render() })
+                      }
+                      "Navigasi" -> {
+                          root.addView(info(th, "📍 Destinasi", "Bandung, Jawa Barat"))
+                          root.addView(info(th, "⏱️ ETA", "135 minit • 145.5 km"))
+                          root.addView(info(th, "➡️ Arahan", "Ambil exit tol Pasteur • 800m"))
+                      }
+                      "Media" -> {
+                          root.addView(info(th, "🎵 Sedang Dimainkan", "Synthwave Dreams — Neon Pulse"))
+                          root.addView(btn(if (playing) "⏸ Pause" else "▶ Play", th) { playing = !playing; render() })
+                      }
+                      "Radio" -> {
+                          root.addView(info(th, "📻 Stesen", "Radio Malaysia"))
+                          root.addView(btn(if (playing) "⏹ Henti Radio" else "▶ Main Radio", th) {
+                              if (playing) { player?.stop(); playing = false }
+                              else {
+                                  player = ExoPlayer.Builder(this).build().also {
+                                      it.setMediaItem(MediaItem.fromUri("https://stream.rcs.repubblica.it/repubblica"))
+                                      it.prepare(); it.playWhenReady = true
+                                  }
+                                  playing = true
+                              }
+                              render()
+                          })
+                      }
+                      "Browser" -> {
+                          root.addView(info(th, "🌐 Halaman", "www.google.com"))
+                          root.addView(info(th, "⭐ Tautan Pantas", "Google • YouTube • Wikipedia"))
+                      }
+                      "Equalizer" -> {
+                          root.addView(info(th, "🎚️ Bass Boost", "$eqBass%"))
+                          root.addView(btn("− Turun Bass", th) { eqBass = (eqBass - 10).coerceAtLeast(0); render() })
+                          root.addView(btn("+ Naik Bass", th) { eqBass = (eqBass + 10).coerceAtMost(100); render() })
+                      }
+                      "Tema" -> {
+                          ThemeManager.Mode.values().forEach { m ->
+                              val active = m == th
+                              root.addView(card(m, "${if (active) "✓ " else ""}${m.name}", "Ketuk untuk guna") {
+                                  ThemeManager.set(m); render()
+                              })
+                          }
+                      }
                   }
-
                   setContentView(root)
               }
 
-              private fun renderHome(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(makeCard(th, "🗺️ Navigasi", "Bandung • 135 minit") { currentScreen = "Navigasi"; render() })
-                  root.addView(makeCard(th, "🎵 Media", "Synthwave Dreams") { currentScreen = "Media"; render() })
-                  root.addView(makeCard(th, "📻 Radio", "Radio Malaysia (live)") { currentScreen = "Radio"; render() })
-                  root.addView(makeCard(th, "🌐 Browser", "Google • YouTube") { currentScreen = "Browser"; render() })
-                  root.addView(makeCard(th, "🎚️ Equalizer", "Bass: $eqBass%") { currentScreen = "Equalizer"; render() })
-                  root.addView(makeCard(th, "🎨 Tema", "Tukar warna UI") { currentScreen = "Tema"; render() })
-              }
-
-              private fun renderNavigation(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(infoCard(th, "📍 Destinasi", "Bandung, Jawa Barat"))
-                  root.addView(infoCard(th, "⏱️ ETA", "135 minit • 145.5 km"))
-                  root.addView(infoCard(th, "➡️ Arahan", "Ambil exit tol Pasteur • 800m"))
-                  root.addView(actionBtn("Mula Semula Navigasi", th) { currentScreen = "Navigasi"; render() })
-              }
-
-              private fun renderMedia(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(infoCard(th, "🎵 Sedang Dimainkan", "Synthwave Dreams — Neon Pulse"))
-                  root.addView(infoCard(th, "⏱️ Durasi", "03:42"))
-                  root.addView(actionBtn(if (playing) "⏸ Pause" else "▶ Play", th) {
-                      playing = !playing
-                      render()
-                  })
-                  root.addView(actionBtn("⏭ Seterusnya", th) {
-                      root.removeAllViews()
-                  })
-              }
-
-              private fun renderRadio(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(infoCard(th, "📻 Stesen", "Radio Malaysia"))
-                  root.addView(infoCard(th, "🔊 Bitrate", "128 kbps • MP3"))
-                  root.addView(actionBtn(if (playing) "⏹ Henti Radio" else "▶ Main Radio", th) {
-                      if (playing) {
-                          player?.stop()
-                          playing = false
-                      } else {
-                          player = ExoPlayer.Builder(this).build().also {
-                              it.setMediaItem(MediaItem.fromUri("https://stream.rcs.repubblica.it/repubblica"))
-                              it.prepare()
-                              it.playWhenReady = true
-                          }
-                          playing = true
-                      }
-                      render()
-                  })
-              }
-
-              private fun renderBrowser(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(infoCard(th, "🌐 Halaman", "www.google.com"))
-                  root.addView(infoCard(th, "⭐ Tautan Pantas", "Google • YouTube • Wikipedia"))
-                  root.addView(actionBtn("Buka Google", th) { currentScreen = "Browser"; render() })
-              }
-
-              private fun renderEqualizer(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(infoCard(th, "🎚️ Bass Boost", "$eqBass%"))
-                  root.addView(infoCard(th, "🎵 Preset", "Rock"))
-                  root.addView(actionBtn("− Turun Bass", th) {
-                      eqBass = (eqBass - 10).coerceAtLeast(0)
-                      render()
-                  })
-                  root.addView(actionBtn("+ Naik Bass", th) {
-                      eqBass = (eqBass + 10).coerceAtMost(100)
-                      render()
-                  })
-              }
-
-              private fun renderTheme(root: LinearLayout, th: ThemeManager.Mode) {
-                  ThemeManager.Mode.values().forEach { mode ->
-                      val active = mode == th
-                      root.addView(makeCard(mode, "${if (active) "✓ " else ""}${mode.name}", "Ketuk untuk guna") {
-                          ThemeManager.set(mode)
-                          render()
-                      })
-                  }
-              }
-
-              private fun makeCard(th: ThemeManager.Mode, titleText: String, subText: String, onClick: () -> Unit): LinearLayout {
+              private fun card(th: ThemeManager.Mode, titleText: String, subText: String, onClick: () -> Unit): LinearLayout {
                   val row = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       setBackgroundResource(com.nexus.drive.R.drawable.card_bg)
@@ -335,27 +292,20 @@ jobs:
                       layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                   }
                   col.addView(TextView(this).apply {
-                      text = titleText
-                      textSize = 18f
-                      setTextColor(th.primary)
-                      setTypeface(null, Typeface.BOLD)
+                      text = titleText; textSize = 18f; setTextColor(th.primary); setTypeface(null, Typeface.BOLD)
                   })
                   col.addView(TextView(this).apply {
-                      text = subText
-                      textSize = 13f
-                      setTextColor(th.text)
+                      text = subText; textSize = 13f; setTextColor(th.text)
                   })
                   row.addView(col)
                   row.addView(TextView(this).apply {
-                      text = "›"
-                      textSize = 26f
-                      setTextColor(th.accent)
+                      text = "›"; textSize = 26f; setTextColor(th.accent)
                   })
                   return row
               }
 
-              private fun infoCard(th: ThemeManager.Mode, titleText: String, valueText: String): LinearLayout {
-                  val card = LinearLayout(this).apply {
+              private fun info(th: ThemeManager.Mode, titleText: String, valueText: String): LinearLayout {
+                  val c = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
                       setBackgroundResource(com.nexus.drive.R.drawable.card_bg)
                       setPadding(30, 24, 30, 24)
@@ -364,25 +314,14 @@ jobs:
                           LinearLayout.LayoutParams.WRAP_CONTENT
                       ).apply { bottomMargin = 16 }
                   }
-                  card.addView(TextView(this).apply {
-                      text = titleText
-                      textSize = 14f
-                      setTextColor(th.accent)
-                  })
-                  card.addView(TextView(this).apply {
-                      text = valueText
-                      textSize = 18f
-                      setTextColor(th.text)
-                      setTypeface(null, Typeface.BOLD)
-                  })
-                  return card
+                  c.addView(TextView(this).apply { text = titleText; textSize = 14f; setTextColor(th.accent) })
+                  c.addView(TextView(this).apply { text = valueText; textSize = 18f; setTextColor(th.text); setTypeface(null, Typeface.BOLD) })
+                  return c
               }
 
-              private fun actionBtn(label: String, th: ThemeManager.Mode, onClick: () -> Unit): Button {
+              private fun btn(label: String, th: ThemeManager.Mode, onClick: () -> Unit): Button {
                   return Button(this).apply {
-                      text = label
-                      setTextColor(th.background)
-                      setBackgroundColor(th.primary)
+                      text = label; setTextColor(th.background); setBackgroundColor(th.primary)
                       setOnClickListener { onClick() }
                       layoutParams = LinearLayout.LayoutParams(
                           LinearLayout.LayoutParams.MATCH_PARENT,
@@ -411,8 +350,50 @@ jobs:
                   return object : Screen(carContext) {
                       override fun onGetTemplate(): Template {
                           val list = ItemList.Builder()
-                          list.addItem(Item.Builder().setTitle("🗺️ Navigasi").setText("Bandung • 135 minit").setOnClickListener { openSub("Navigasi", "Real-time Maps sedia digunakan.") }.build())
-                          list.addItem(Item.Builder().setTitle("🎵 Media").setText("Synthwave Dreams").setOnClickListener { openSub("Media", "Pemain media sedia digunakan.") }.build())
-                          list.addItem(Item.Builder().setTitle("📻 Radio").setText("Radio Malaysia").setOnClickListener { openSub("Radio", "Stesen radio internet.") }.build())
-                          list.addItem(Item.Builder().setTitle("🌐 Browser").setText("Browse web").setOnClickListener { openSub("Browser", "Pelayar web sedia.") }.build())
-                    
+                          list.addItem(Item.Builder().setTitle("🗺️ Navigasi").setText("Bandung • 135 minit").setOnClickListener { sub("Navigasi", "Real-time Maps sedia.") }.build())
+                          list.addItem(Item.Builder().setTitle("🎵 Media").setText("Synthwave Dreams").setOnClickListener { sub("Media", "Pemain media sedia.") }.build())
+                          list.addItem(Item.Builder().setTitle("📻 Radio").setText("Radio Malaysia").setOnClickListener { sub("Radio", "Stesen radio internet.") }.build())
+                          list.addItem(Item.Builder().setTitle("🌐 Browser").setText("Browse web").setOnClickListener { sub("Browser", "Pelayar web sedia.") }.build())
+                          list.addItem(Item.Builder().setTitle("🎚️ Equalizer").setText("10-band EQ").setOnClickListener { sub("Equalizer", "Penyama audio sedia.") }.build())
+                          list.addItem(Item.Builder().setTitle("🎨 Tema").setText("Mode: ${ThemeManager.current().name}").setOnClickListener { sub("Tema", "Pilih tema warna.") }.build())
+                          return GridTemplate.Builder()
+                              .setHeader(Header.Builder().setTitle("⚡ NEXUS DRIVE").setStartHeaderAction(Action.APP_ICON).build())
+                              .setSingleList(list.build())
+                              .build()
+                      }
+
+                      private fun sub(t: String, d: String) {
+                          screenManager.push(object : Screen(carContext) {
+                              override fun onGetTemplate(): Template = PaneTemplate.Builder(
+                                  Pane.Builder().addRow(Row.Builder().setTitle(t).addText(d).build()).build()
+                              ).setHeader(Header.Builder().setTitle(t).setStartHeaderAction(Action.BACK).build()).build()
+                          })
+                      }
+                  }
+              }
+          }
+          EOF
+
+          cat > app/src/main/java/com/nexus/drive/service/FuturisticCarAppService.kt << 'EOF'
+          package com.nexus.drive.service
+          import androidx.car.app.CarAppService
+          import androidx.car.app.Session
+          import androidx.car.app.validation.HostValidator
+          import com.nexus.drive.session.FuturisticSession
+          class FuturisticCarAppService : CarAppService() {
+              override fun createHostValidator() = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
+              override fun onCreateSession(): Session = FuturisticSession()
+          }
+          EOF
+
+      - name: Build APK with Gradle 8.2
+        run: |
+          wget -q https://services.gradle.org/distributions/gradle-8.2-bin.zip
+          unzip -q gradle-8.2-bin.zip
+          ./gradle-8.2/bin/gradle assembleDebug --no-daemon
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: nexus-drive-apk
+          path: app/build/outputs/apk/debug/*.apk
