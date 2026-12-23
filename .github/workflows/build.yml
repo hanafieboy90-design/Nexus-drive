@@ -1,4 +1,4 @@
-name: Build NEXUS DRIVE FULL PRO APK
+name: Build NEXUS DRIVE Auto (Mola-style)
 
 on:
   push:
@@ -16,14 +16,14 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Generate Full Pro Project
+      - name: Setup Project Structure
         run: |
           git rm -rf app/src/main/java/com/nexus/drive || true
           rm -rf app/src/main/java/com/nexus/drive github
+          mkdir -p app/src/main/java/com/nexus/drive/ui
           mkdir -p app/src/main/java/com/nexus/drive/service
           mkdir -p app/src/main/java/com/nexus/drive/session
           mkdir -p app/src/main/java/com/nexus/drive/theme
-          mkdir -p app/src/main/java/com/nexus/drive/weather
           mkdir -p app/src/main/res/values
           mkdir -p app/src/main/res/xml
           mkdir -p app/src/main/res/drawable
@@ -63,8 +63,8 @@ jobs:
                   applicationId = "com.nexus.drive"
                   minSdk = 29
                   targetSdk = 34
-                  versionCode = 2
-                  versionName = "2.0"
+                  versionCode = 5
+                  versionName = "5.0"
               }
               compileOptions {
                   sourceCompatibility = JavaVersion.VERSION_17
@@ -78,9 +78,7 @@ jobs:
               implementation("androidx.car.app:app:1.4.0")
               implementation("androidx.car.app:app-automotive:1.4.0")
               implementation("androidx.media3:media3-exoplayer:1.2.1")
-              implementation("androidx.media3:media3-exoplayer-hls:1.2.1")
               implementation("androidx.media3:media3-common:1.2.1")
-              implementation("androidx.media3:media3-ui:1.2.1")
           }
           EOF
 
@@ -89,18 +87,17 @@ jobs:
           <manifest xmlns:android="http://schemas.android.com/apk/res/android">
               <uses-permission android:name="android.permission.INTERNET" />
               <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
               <application
                   android:label="NEXUS DRIVE"
                   android:icon="@drawable/ic_nexus_logo"
                   android:theme="@style/Theme.Nexus"
-                  android:appCategory="audio"
-                  android:usesCleartextTraffic="false">
+                  android:appCategory="audio">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
                       android:theme="@style/Theme.Nexus"
-                      android:label="NEXUS DRIVE"
-                      android:configChanges="orientation|screenSize|keyboardHidden">
+                      android:label="NEXUS DRIVE">
                       <intent-filter>
                           <action android:name="android.intent.action.MAIN" />
                           <category android:name="android.intent.category.LAUNCHER" />
@@ -136,8 +133,8 @@ jobs:
           <resources>
               <style name="Theme.Nexus" parent="Theme.AppCompat.DayNight.NoActionBar">
                   <item name="android:windowBackground">#0D1117</item>
-                  <item name="colorPrimary">#00E5FF</item>
-                  <item name="colorAccent">#1DE9B6</item>
+                  <item name="colorPrimary">#FF4D5A</item>
+                  <item name="colorAccent">#FF7A45</item>
               </style>
           </resources>
           EOF
@@ -148,335 +145,20 @@ jobs:
               android:width="108dp" android:height="108dp"
               android:viewportWidth="108" android:viewportHeight="108">
               <path android:fillColor="#0D1117" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#00E5FF" android:pathData="M54,14 L88,34 L88,74 L54,94 L20,74 L20,34 Z"/>
+              <path android:fillColor="#FF4D5A" android:pathData="M54,14 L88,34 L88,74 L54,94 L20,74 L20,34 Z"/>
               <path android:fillColor="#0D1117" android:pathData="M54,24 L80,40 L80,68 L54,84 L28,68 L28,40 Z"/>
-              <path android:fillColor="#B388FF" android:pathData="M42,42 L42,72 L48,72 L48,52 L60,72 L66,72 L66,42 L60,42 L60,62 L48,42 Z"/>
+              <path android:fillColor="#FF7A45" android:pathData="M42,42 L42,72 L48,72 L48,52 L60,72 L66,72 L66,42 L60,42 L60,62 L48,42 Z"/>
           </vector>
-          EOF
-
-          cat > app/src/main/res/drawable/card_bg.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <shape xmlns:android="http://schemas.android.com/apk/res/android">
-              <solid android:color="#1A1F2E"/>
-              <stroke android:width="2dp" android:color="#00E5FF"/>
-              <corners android:radius="16dp"/>
-          </shape>
-          EOF
-
-          cat > app/src/main/java/com/nexus/drive/theme/ThemeManager.kt << 'EOF'
-          package com.nexus.drive.theme
-          import android.content.Context
-          import android.content.SharedPreferences
-          import android.graphics.Color
-          object ThemeManager {
-              private var prefs: SharedPreferences? = null
-              enum class Mode(val primary: Int, val background: Int, val text: Int, val accent: Int) {
-                  NEON(Color.parseColor("#00E5FF"), Color.parseColor("#0D1117"), Color.parseColor("#E6F1FF"), Color.parseColor("#1DE9B6")),
-                  SUNSET(Color.parseColor("#FF7043"), Color.parseColor("#1A0E1A"), Color.parseColor("#FFE0B2"), Color.parseColor("#FFCA28")),
-                  DARK(Color.parseColor("#64B5F6"), Color.parseColor("#121212"), Color.parseColor("#E0E0E0"), Color.parseColor("#4DB6AC"))
-              }
-              fun init(c: Context) { prefs = c.getSharedPreferences("nexus_theme", Context.MODE_PRIVATE) }
-              fun current(): Mode = runCatching { Mode.valueOf(prefs?.getString("mode", "NEON") ?: "NEON") }.getOrDefault(Mode.NEON)
-              fun set(m: Mode) { prefs?.edit()?.putString("mode", m.name)?.apply() }
-          }
-          EOF
-
-          cat > app/src/main/java/com/nexus/drive/weather/WeatherFetcher.kt << 'EOF'
-          package com.nexus.drive.weather
-          import org.json.JSONObject
-          import java.net.URL
-          import kotlin.concurrent.thread
-
-          object WeatherFetcher {
-              fun fetch(callback: (String) -> Unit) {
-                  thread {
-                      try {
-                          val url = "https://api.open-meteo.com/v1/forecast?latitude=3.139&longitude=101.6869&current_weather=true"
-                          val json = URL(url).readText()
-                          val obj = JSONObject(json).getJSONObject("current_weather")
-                          val temp = obj.getDouble("temperature")
-                          val wind = obj.getDouble("windspeed")
-                          callback("Kuala Lumpur: ${temp}°C • Angin ${wind} km/j")
-                      } catch (e: Exception) {
-                          callback("Cuaca tidak tersedia")
-                      }
-                  }
-              }
-          }
           EOF
 
           cat > app/src/main/java/com/nexus/drive/MainActivity.kt << 'EOF'
           package com.nexus.drive
-
-          import android.graphics.Typeface
           import android.os.Bundle
-          import android.os.Handler
-          import android.os.Looper
-          import android.view.Gravity
-          import android.view.ViewGroup
-          import android.widget.Button
-          import android.widget.FrameLayout
-          import android.widget.LinearLayout
-          import android.widget.ScrollView
-          import android.widget.TextView
           import androidx.appcompat.app.AppCompatActivity
-          import androidx.media3.common.MediaItem
-          import androidx.media3.exoplayer.ExoPlayer
-          import androidx.media3.ui.PlayerView
-          import com.nexus.drive.theme.ThemeManager
-          import com.nexus.drive.weather.WeatherFetcher
-          import java.text.SimpleDateFormat
-          import java.util.Date
-          import java.util.Locale
-
           class MainActivity : AppCompatActivity() {
-              private var player: ExoPlayer? = null
-              private var playing = false
-              private var eqBass = 50
-              private var speed = 64
-              private var odo = 12450
-              private var weather = "Memuatkan cuaca..."
-              private var screen = "home"
-              private val handler = Handler(Looper.getMainLooper())
-              private var clockTick: Runnable? = null
-
               override fun onCreate(savedInstanceState: Bundle?) {
                   super.onCreate(savedInstanceState)
-                  ThemeManager.init(this)
-                  WeatherFetcher.fetch { result ->
-                      weather = result
-                      runOnUiThread { if (screen == "home") render() }
-                  }
-                  render()
-              }
-
-              override fun onDestroy() {
-                  clockTick?.let { handler.removeCallbacks(it) }
-                  player?.release()
-                  super.onDestroy()
-              }
-
-              private fun render() {
-                  val th = ThemeManager.current()
-                  val scroll = ScrollView(this).apply { setBackgroundColor(th.background) }
-                  val root = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(th.background)
-                      setPadding(40, 60, 40, 40)
-                  }
-                  scroll.addView(root)
-
-                  root.addView(TextView(this).apply {
-                      text = if (screen == "home") "⚡ NEXUS DRIVE" else "‹ ${screen.uppercase()}"
-                      textSize = 26f
-                      setTextColor(th.primary)
-                      setTypeface(null, Typeface.BOLD)
-                      setPadding(0, 0, 0, 12)
-                      setOnClickListener { screen = "home"; render() }
-                  })
-
-                  root.addView(TextView(this).apply {
-                      text = "Mode: ${th.name} • Android Auto HUD Pro"
-                      textSize = 13f
-                      setTextColor(th.accent)
-                      setPadding(0, 0, 0, 24)
-                  })
-
-                  when (screen) {
-                      "home" -> renderHome(root, th)
-                      "Navigasi" -> renderNavigasi(root, th)
-                      "Media" -> renderMedia(root, th)
-                      "Radio" -> renderRadio(root, th)
-                      "TV" -> renderTV(root, th)
-                      "Browser" -> renderBrowser(root, th)
-                      "Equalizer" -> renderEqualizer(root, th)
-                      "Tema" -> renderTema(root, th)
-                  }
-
-                  setContentView(scroll)
-              }
-
-              private fun renderHome(root: LinearLayout, th: ThemeManager.Mode) {
-                  val clockText = SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(Date())
-                  root.addView(info(th, "🕒 Jam Digital", clockText))
-                  root.addView(info(th, "🚗 Odometer", "Kelajuan: $speed km/j • Jarak: $odo km"))
-                  root.addView(info(th, "🌤️ Cuaca", weather))
-
-                  root.addView(card(th, "🗺️ Navigasi", "Bandung • 135 minit") { screen = "Navigasi"; render() })
-                  root.addView(card(th, "🎵 Media", "Synthwave Dreams") { screen = "Media"; render() })
-                  root.addView(card(th, "📻 Radio", "Radio Malaysia") { screen = "Radio"; render() })
-                  root.addView(card(th, "📺 TV / Video", "ExoPlayer live") { screen = "TV"; render() })
-                  root.addView(card(th, "🌐 Browser", "Google • YouTube") { screen = "Browser"; render() })
-                  root.addView(card(th, "🎚️ Equalizer", "Bass: $eqBass%") { screen = "Equalizer"; render() })
-                  root.addView(card(th, "🎨 Tema", "Tukar warna UI") { screen = "Tema"; render() })
-
-                  clockTick?.let { handler.removeCallbacks(it) }
-                  clockTick = object : Runnable {
-                      override fun run() {
-                          if (screen == "home") render()
-                          handler.postDelayed(this, 1000)
-                      }
-                  }
-                  handler.postDelayed(clockTick!!, 1000)
-              }
-
-              private fun renderNavigasi(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(info(th, "📍 Destinasi", "Bandung, Jawa Barat"))
-                  root.addView(info(th, "⏱️ ETA", "135 minit • 145.5 km"))
-                  root.addView(info(th, "➡️ Arahan", "Ambil exit tol Pasteur • 800m"))
-                  root.addView(btn("Tambah Kelajuan", th) { speed += 10; render() })
-              }
-
-              private fun renderMedia(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(info(th, "🎵 Sedang Dimainkan", "Synthwave Dreams — Neon Pulse"))
-                  root.addView(btn(if (playing) "⏸ Pause" else "▶ Play", th) { playing = !playing; render() })
-              }
-
-              private fun renderRadio(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(info(th, "📻 Stesen", "Radio Malaysia"))
-                  root.addView(btn(if (playing) "⏹ Henti" else "▶ Main Radio", th) {
-                      if (playing) { player?.stop(); playing = false } else {
-                          player = ExoPlayer.Builder(this).build().also {
-                              it.setMediaItem(MediaItem.fromUri("https://stream.rcs.repubblica.it/repubblica"))
-                              it.prepare(); it.playWhenReady = true
-                          }; playing = true
-                      }
-                      render()
-                  })
-              }
-
-              private fun renderTV(root: LinearLayout, th: ThemeManager.Mode) {
-                  val playerView = PlayerView(this).apply {
-                      layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 600)
-                  }
-                  player = ExoPlayer.Builder(this).build().also {
-                      playerView.player = it
-                      it.setMediaItem(MediaItem.fromUri("https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4"))
-                      it.prepare(); it.playWhenReady = true
-                  }
-                  root.addView(playerView)
-                  root.addView(btn("⏹ Henti TV", th) { player?.stop(); render() })
-              }
-
-              private fun renderBrowser(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(info(th, "🌐 Halaman", "www.google.com"))
-                  root.addView(info(th, "⭐ Tautan Pantas", "Google • YouTube • Wikipedia"))
-              }
-
-              private fun renderEqualizer(root: LinearLayout, th: ThemeManager.Mode) {
-                  root.addView(info(th, "🎚️ Bass Boost", "$eqBass%"))
-                  root.addView(btn("− Turun Bass", th) { eqBass = (eqBass - 10).coerceAtLeast(0); render() })
-                  root.addView(btn("+ Naik Bass", th) { eqBass = (eqBass + 10).coerceAtMost(100); render() })
-              }
-
-              private fun renderTema(root: LinearLayout, th: ThemeManager.Mode) {
-                  ThemeManager.Mode.values().forEach { m ->
-                      val active = m == th
-                      root.addView(card(m, "${if (active) "✓ " else ""}${m.name}", "Ketuk untuk guna") {
-                          ThemeManager.set(m); render()
-                      })
-                  }
-              }
-
-              private fun card(th: ThemeManager.Mode, titleText: String, subText: String, onClick: () -> Unit): LinearLayout {
-                  val row = LinearLayout(this).apply {
-                      orientation = LinearLayout.HORIZONTAL
-                      setBackgroundResource(com.nexus.drive.R.drawable.card_bg)
-                      setPadding(30, 30, 30, 30)
-                      setOnClickListener { onClick() }
-                      layoutParams = LinearLayout.LayoutParams(
-                          LinearLayout.LayoutParams.MATCH_PARENT,
-                          LinearLayout.LayoutParams.WRAP_CONTENT
-                      ).apply { bottomMargin = 20 }
-                      gravity = Gravity.CENTER_VERTICAL
-                  }
-                  val col = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-                  }
-                  col.addView(TextView(this).apply {
-                      text = titleText; textSize = 18f; setTextColor(th.primary); setTypeface(null, Typeface.BOLD)
-                  })
-                  col.addView(TextView(this).apply {
-                      text = subText; textSize = 13f; setTextColor(th.text)
-                  })
-                  row.addView(col)
-                  row.addView(TextView(this).apply {
-                      text = "›"; textSize = 26f; setTextColor(th.accent)
-                  })
-                  return row
-              }
-
-              private fun info(th: ThemeManager.Mode, titleText: String, valueText: String): LinearLayout {
-                  val c = LinearLayout(this).apply {
-                      orientation = LinearLayout.VERTICAL
-                      setBackgroundResource(com.nexus.drive.R.drawable.card_bg)
-                      setPadding(30, 24, 30, 24)
-                      layoutParams = LinearLayout.LayoutParams(
-                          LinearLayout.LayoutParams.MATCH_PARENT,
-                          LinearLayout.LayoutParams.WRAP_CONTENT
-                      ).apply { bottomMargin = 16 }
-                  }
-                  c.addView(TextView(this).apply { text = titleText; textSize = 14f; setTextColor(th.accent) })
-                  c.addView(TextView(this).apply { text = valueText; textSize = 18f; setTextColor(th.text); setTypeface(null, Typeface.BOLD) })
-                  return c
-              }
-
-              private fun btn(label: String, th: ThemeManager.Mode, onClick: () -> Unit): Button {
-                  return Button(this).apply {
-                      text = label; setTextColor(th.background); setBackgroundColor(th.primary)
-                      setOnClickListener { onClick() }
-                      layoutParams = LinearLayout.LayoutParams(
-                          LinearLayout.LayoutParams.MATCH_PARENT,
-                          LinearLayout.LayoutParams.WRAP_CONTENT
-                      ).apply { bottomMargin = 16 }
-                  }
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/com/nexus/drive/session/FuturisticSession.kt << 'EOF'
-          package com.nexus.drive.session
-          import android.content.Intent
-          import androidx.car.app.Screen
-          import androidx.car.app.Session
-          import androidx.car.app.model.Action
-          import androidx.car.app.model.MessageTemplate
-          import androidx.car.app.model.Template
-
-          class FuturisticSession : Session() {
-              override fun onCreateScreen(intent: Intent): Screen {
-                  return object : Screen(carContext) {
-                      override fun onGetTemplate(): Template {
-                          return MessageTemplate.Builder("NEXUS DRIVE PRO aktif dalam Android Auto.")
-                              .setTitle("NEXUS DRIVE")
-                              .setHeaderAction(Action.APP_ICON)
-                              .build()
-                      }
-                  }
-              }
-          }
-          EOF
-
-          cat > app/src/main/java/com/nexus/drive/service/FuturisticCarAppService.kt << 'EOF'
-          package com.nexus.drive.service
-          import android.content.Intent
-          import androidx.car.app.Screen
-          import androidx.car.app.Session
-          import androidx.car.app.model.Action
-          import androidx.car.app.model.MessageTemplate
-          import androidx.car.app.model.Template
-
-          class FuturisticSession : Session() {
-              override fun onCreateScreen(intent: Intent): Screen {
-                  return object : Screen(carContext) {
-                      override fun onGetTemplate(): Template {
-                          return MessageTemplate.Builder("NEXUS DRIVE PRO aktif dalam Android Auto.")
-                              .setTitle("NEXUS DRIVE")
-                              .setHeaderAction(Action.APP_ICON)
-                              .build()
-                      }
-                  }
+                  setContentView(com.nexus.drive.ui.MolaDashboardView(this))
               }
           }
           EOF
@@ -493,7 +175,29 @@ jobs:
           }
           EOF
 
-      - name: Build with Gradle 8.2
+          cat > app/src/main/java/com/nexus/drive/session/FuturisticSession.kt << 'EOF'
+          package com.nexus.drive.session
+          import android.content.Intent
+          import androidx.car.app.Screen
+          import androidx.car.app.Session
+          import androidx.car.app.model.Action
+          import androidx.car.app.model.MessageTemplate
+          import androidx.car.app.model.Template
+          class FuturisticSession : Session() {
+              override fun onCreateScreen(intent: Intent): Screen {
+                  return object : Screen(carContext) {
+                      override fun onGetTemplate(): Template {
+                          return MessageTemplate.Builder("NEXUS DRIVE UI akan datang...")
+                              .setTitle("NEXUS DRIVE")
+                              .setHeaderAction(Action.APP_ICON)
+                              .build()
+                      }
+                  }
+              }
+          }
+          EOF
+
+      - name: Build Debug APK
         run: |
           wget -q https://services.gradle.org/distributions/gradle-8.2-bin.zip
           unzip -q gradle-8.2-bin.zip
