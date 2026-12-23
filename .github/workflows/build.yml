@@ -1,4 +1,4 @@
-name: Build Full NEXUS DRIVE APK
+name: Build Full NEXUS DRIVE UI APK
 
 on:
   push:
@@ -23,7 +23,7 @@ jobs:
           rm -rf app/src/main/java/com/nexus/drive
           rm -rf github
 
-      - name: Generate Fresh Project
+      - name: Generate Futuristic Project
         run: |
           mkdir -p app/src/main/java/com/nexus/drive/service
           mkdir -p app/src/main/java/com/nexus/drive/session
@@ -158,34 +158,136 @@ jobs:
           </vector>
           EOF
 
-          cat > app/src/main/java/com/nexus/drive/MainActivity.kt << 'EOF'
-          package com.nexus.drive
-          import android.os.Bundle
-          import android.widget.TextView
-          import androidx.appcompat.app.AppCompatActivity
-          class MainActivity : AppCompatActivity() {
-              override fun onCreate(savedInstanceState: Bundle?) {
-                  super.onCreate(savedInstanceState)
-                  val tv = TextView(this).apply {
-                      text = "NEXUS DRIVE\n\nApp berjaya dipasang.\n\nSambung ke Android Auto / DHU untuk guna menu pemanduan."
-                      textSize = 18f
-                      setPadding(64, 64, 64, 64)
-                  }
-                  setContentView(tv)
-              }
-          }
+          cat > app/src/main/res/drawable/card_bg.xml << 'EOF'
+          <?xml version="1.0" encoding="utf-8"?>
+          <shape xmlns:android="http://schemas.android.com/apk/res/android">
+              <solid android:color="#1A1F2E"/>
+              <stroke android:width="2dp" android:color="#00E5FF"/>
+              <corners android:radius="16dp"/>
+          </shape>
           EOF
 
           cat > app/src/main/java/com/nexus/drive/theme/ThemeManager.kt << 'EOF'
           package com.nexus.drive.theme
           import android.content.Context
           import android.content.SharedPreferences
+          import android.graphics.Color
           object ThemeManager {
               private var prefs: SharedPreferences? = null
-              enum class Mode { NEON, DARK, SUNSET }
+              enum class Mode(val primary: Int, val secondary: Int, val background: Int, val surface: Int, val text: Int, val accent: Int) {
+                  NEON(Color.parseColor("#00E5FF"), Color.parseColor("#B388FF"), Color.parseColor("#0D1117"), Color.parseColor("#1A1F2E"), Color.parseColor("#E6F1FF"), Color.parseColor("#1DE9B6")),
+                  SUNSET(Color.parseColor("#FF7043"), Color.parseColor("#FFA726"), Color.parseColor("#1A0E1A"), Color.parseColor("#2D1B2D"), Color.parseColor("#FFE0B2"), Color.parseColor("#FFCA28")),
+                  DARK(Color.parseColor("#64B5F6"), Color.parseColor("#9575CD"), Color.parseColor("#121212"), Color.parseColor("#1E1E1E"), Color.parseColor("#E0E0E0"), Color.parseColor("#4DB6AC"))
+              }
               fun init(c: Context) { prefs = c.getSharedPreferences("nexus_theme", Context.MODE_PRIVATE) }
               fun current(): Mode = runCatching { Mode.valueOf(prefs?.getString("mode", "NEON") ?: "NEON") }.getOrDefault(Mode.NEON)
               fun set(m: Mode) { prefs?.edit()?.putString("mode", m.name)?.apply() }
+          }
+          EOF
+
+          cat > app/src/main/java/com/nexus/drive/MainActivity.kt << 'EOF'
+          package com.nexus.drive
+
+          import android.graphics.Color
+          import android.graphics.Typeface
+          import android.os.Bundle
+          import android.view.Gravity
+          import android.widget.LinearLayout
+          import android.widget.TextView
+          import android.widget.Toast
+          import androidx.appcompat.app.AppCompatActivity
+          import com.nexus.drive.theme.ThemeManager
+
+          class MainActivity : AppCompatActivity() {
+              override fun onCreate(savedInstanceState: Bundle?) {
+                  super.onCreate(savedInstanceState)
+                  ThemeManager.init(this)
+                  renderDashboard()
+              }
+
+              private fun renderDashboard() {
+                  val theme = ThemeManager.current()
+                  val root = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      setBackgroundColor(theme.background)
+                      setPadding(40, 60, 40, 40)
+                  }
+
+                  val header = TextView(this).apply {
+                      text = "⚡ NEXUS DRIVE"
+                      textSize = 28f
+                      setTextColor(theme.primary)
+                      setTypeface(null, Typeface.BOLD)
+                      setPadding(0, 0, 0, 20)
+                  }
+                  root.addView(header)
+
+                  val sub = TextView(this).apply {
+                      text = "Mode: ${theme.name}  •  Android Auto HUD"
+                      textSize = 14f
+                      setTextColor(theme.accent)
+                      setPadding(0, 0, 0, 40)
+                  }
+                  root.addView(sub)
+
+                  root.addView(makeRow(theme, "🗺️ Navigasi", "Aktif • Bandung") { toast("Navigasi dibuka") })
+                  root.addView(makeRow(theme, "🎵 Media", "▶ Synthwave Dreams") { toast("Media dimainkan") })
+                  root.addView(makeRow(theme, "📻 Radio", "Radio Malaysia") { toast("Radio dimainkan") })
+                  root.addView(makeRow(theme, "🌐 Browser", "Browse web") { toast("Browser dibuka") })
+                  root.addView(makeRow(theme, "🎚️ Equalizer", "10-band EQ") { toast("Equalizer dibuka") })
+                  root.addView(makeRow(theme, "🎨 Tema", "Ketuk untuk tukar") {
+                      val modes = ThemeManager.Mode.values()
+                      val next = modes[(theme.ordinal + 1) % modes.size]
+                      ThemeManager.set(next)
+                      renderDashboard()
+                  })
+
+                  setContentView(root)
+              }
+
+              private fun makeRow(theme: ThemeManager.Mode, title: String, text: String, onClick: () -> Unit): LinearLayout {
+                  val row = LinearLayout(this).apply {
+                      orientation = LinearLayout.HORIZONTAL
+                      setBackgroundResource(com.nexus.drive.R.drawable.card_bg)
+                      setPadding(30, 30, 30, 30)
+                      setOnClickListener { onClick() }
+                      layoutParams = LinearLayout.LayoutParams(
+                          LinearLayout.LayoutParams.MATCH_PARENT,
+                          LinearLayout.LayoutParams.WRAP_CONTENT
+                      ).apply { bottomMargin = 24 }
+                      gravity = Gravity.CENTER_VERTICAL
+                  }
+                  val col = LinearLayout(this).apply {
+                      orientation = LinearLayout.VERTICAL
+                      layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                  }
+                  val tvTitle = TextView(this).apply {
+                      this.text = title
+                      textSize = 18f
+                      setTextColor(theme.primary)
+                      setTypeface(null, Typeface.BOLD)
+                  }
+                  val tvText = TextView(this).apply {
+                      this.text = text
+                      textSize = 14f
+                      setTextColor(theme.text)
+                  }
+                  col.addView(tvTitle)
+                  col.addView(tvText)
+                  row.addView(col)
+                  val arrow = TextView(this).apply {
+                      text = "›"
+                      textSize = 28f
+                      setTextColor(theme.accent)
+                      setPadding(20, 0, 0, 0)
+                  }
+                  row.addView(arrow)
+                  return row
+              }
+
+              private fun toast(msg: String) {
+                  Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+              }
           }
           EOF
 
