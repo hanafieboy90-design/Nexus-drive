@@ -19,9 +19,7 @@ jobs:
       - name: Clean Old Files
         run: |
           git rm -rf app/src/main/java/com/nexus/drive || true
-          git rm -rf github || true
-          rm -rf app/src/main/java/com/nexus/drive
-          rm -rf github
+          rm -rf app/src/main/java/com/nexus/drive github
 
       - name: Generate Futuristic Project
         run: |
@@ -111,28 +109,20 @@ jobs:
                           <action android:name="androidx.car.app.CarAppService" />
                       </intent-filter>
                   </service>
-                  <meta-data
-                      android:name="androidx.car.app.minCarApiLevel"
-                      android:value="1" />
-                  <meta-data
-                      android:name="com.google.android.gms.car.application"
-                      android:resource="@xml/automotive_app_desc" />
+                  <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1" />
+                  <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
               </application>
           </manifest>
           EOF
 
           cat > app/src/main/res/xml/automotive_app_desc.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
-          <automotiveApp>
-              <uses name="template" />
-          </automotiveApp>
+          <automotiveApp><uses name="template" /></automotiveApp>
           EOF
 
           cat > app/src/main/res/values/strings.xml << 'EOF'
           <?xml version="1.0" encoding="utf-8"?>
-          <resources>
-              <string name="app_name">NEXUS DRIVE</string>
-          </resources>
+          <resources><string name="app_name">NEXUS DRIVE</string></resources>
           EOF
 
           cat > app/src/main/res/values/themes.xml << 'EOF'
@@ -188,7 +178,6 @@ jobs:
           cat > app/src/main/java/com/nexus/drive/MainActivity.kt << 'EOF'
           package com.nexus.drive
 
-          import android.graphics.Color
           import android.graphics.Typeface
           import android.os.Bundle
           import android.view.Gravity
@@ -206,38 +195,36 @@ jobs:
               }
 
               private fun renderDashboard() {
-                  val theme = ThemeManager.current()
+                  val th = ThemeManager.current()
                   val root = LinearLayout(this).apply {
                       orientation = LinearLayout.VERTICAL
-                      setBackgroundColor(theme.background)
+                      setBackgroundColor(th.background)
                       setPadding(40, 60, 40, 40)
                   }
 
-                  val header = TextView(this).apply {
+                  root.addView(TextView(this).apply {
                       text = "⚡ NEXUS DRIVE"
                       textSize = 28f
-                      setTextColor(theme.primary)
+                      setTextColor(th.primary)
                       setTypeface(null, Typeface.BOLD)
                       setPadding(0, 0, 0, 20)
-                  }
-                  root.addView(header)
+                  })
 
-                  val sub = TextView(this).apply {
-                      text = "Mode: ${theme.name}  •  Android Auto HUD"
+                  root.addView(TextView(this).apply {
+                      text = "Mode: ${th.name}  •  Android Auto HUD"
                       textSize = 14f
-                      setTextColor(theme.accent)
+                      setTextColor(th.accent)
                       setPadding(0, 0, 0, 40)
-                  }
-                  root.addView(sub)
+                  })
 
-                  root.addView(makeRow(theme, "🗺️ Navigasi", "Aktif • Bandung") { toast("Navigasi dibuka") })
-                  root.addView(makeRow(theme, "🎵 Media", "▶ Synthwave Dreams") { toast("Media dimainkan") })
-                  root.addView(makeRow(theme, "📻 Radio", "Radio Malaysia") { toast("Radio dimainkan") })
-                  root.addView(makeRow(theme, "🌐 Browser", "Browse web") { toast("Browser dibuka") })
-                  root.addView(makeRow(theme, "🎚️ Equalizer", "10-band EQ") { toast("Equalizer dibuka") })
-                  root.addView(makeRow(theme, "🎨 Tema", "Ketuk untuk tukar") {
+                  root.addView(makeRow(th, "🗺️ Navigasi", "Aktif • Bandung") { toast("Navigasi dibuka") })
+                  root.addView(makeRow(th, "🎵 Media", "▶ Synthwave Dreams") { toast("Media dimainkan") })
+                  root.addView(makeRow(th, "📻 Radio", "Radio Malaysia") { toast("Radio dimainkan") })
+                  root.addView(makeRow(th, "🌐 Browser", "Browse web") { toast("Browser dibuka") })
+                  root.addView(makeRow(th, "🎚️ Equalizer", "10-band EQ") { toast("Equalizer dibuka") })
+                  root.addView(makeRow(th, "🎨 Tema", "Ketuk untuk tukar") {
                       val modes = ThemeManager.Mode.values()
-                      val next = modes[(theme.ordinal + 1) % modes.size]
+                      val next = modes[(ThemeManager.current().ordinal + 1) % modes.size]
                       ThemeManager.set(next)
                       renderDashboard()
                   })
@@ -245,7 +232,7 @@ jobs:
                   setContentView(root)
               }
 
-              private fun makeRow(theme: ThemeManager.Mode, title: String, text: String, onClick: () -> Unit): LinearLayout {
+              private fun makeRow(th: ThemeManager.Mode, titleText: String, subText: String, onClick: () -> Unit): LinearLayout {
                   val row = LinearLayout(this).apply {
                       orientation = LinearLayout.HORIZONTAL
                       setBackgroundResource(com.nexus.drive.R.drawable.card_bg)
@@ -261,27 +248,24 @@ jobs:
                       orientation = LinearLayout.VERTICAL
                       layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                   }
-                  val tvTitle = TextView(this).apply {
-                      this.text = title
+                  col.addView(TextView(this).apply {
+                      text = titleText
                       textSize = 18f
-                      setTextColor(theme.primary)
+                      setTextColor(th.primary)
                       setTypeface(null, Typeface.BOLD)
-                  }
-                  val tvText = TextView(this).apply {
-                      this.text = text
+                  })
+                  col.addView(TextView(this).apply {
+                      text = subText
                       textSize = 14f
-                      setTextColor(theme.text)
-                  }
-                  col.addView(tvTitle)
-                  col.addView(tvText)
+                      setTextColor(th.text)
+                  })
                   row.addView(col)
-                  val arrow = TextView(this).apply {
+                  row.addView(TextView(this).apply {
                       text = "›"
                       textSize = 28f
-                      setTextColor(theme.accent)
+                      setTextColor(th.accent)
                       setPadding(20, 0, 0, 0)
-                  }
-                  row.addView(arrow)
+                  })
                   return row
               }
 
