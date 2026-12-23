@@ -1,11 +1,26 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <application android:label="NEXUS DRIVE">
-        <service android:name=".service.FuturisticCarAppService" android:exported="true">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="NEXUS DRIVE"
+        android:appCategory="audio">
+
+        <service
+            android:name=".service.FuturisticCarAppService"
+            android:exported="true"
+            android:label="NEXUS DRIVE">
             <intent-filter>
-                <action android:name="androidx.car.app.CarAppService"/>
+                <action android:name="androidx.car.app.CarAppService" />
             </intent-filter>
         </service>
-        <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1"/>
+
+        <meta-data
+            android:name="androidx.car.app.minCarApiLevel"
+            android:value="1" />
+
+        <meta-data
+            android:name="com.google.android.gms.car.application"
+            android:resource="@xml/automotive_app_desc" />
     </application>
 </manifest>
