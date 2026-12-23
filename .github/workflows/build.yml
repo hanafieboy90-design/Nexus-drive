@@ -1,8 +1,5 @@
 name: Build APK
-on:
-  push:
-    branches: [ main, master, "copilot/**" ]
-  workflow_dispatch:
+on: [push, workflow_dispatch]
 
 jobs:
   build:
@@ -14,138 +11,17 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Generate Android Project
+      - name: Build with existing project
         run: |
-          mkdir -p app/src/main/java/com/nexus/drive/service
-          mkdir -p app/src/main/java/com/nexus/drive/session
-          mkdir -p app/src/main/java/com/nexus/drive/screens
-          mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/xml
-          mkdir -p app/src/main/res/drawable
+          if [ ! -f settings.gradle.kts ]; then
+            echo "Tiada fail projek! Guna workflow penuh." >&2
+            exit 1
+          fi
+          chmod +x gradlew || true
+          ./gradlew assembleDebug --no-daemon || gradle assembleDebug --no-daemon
 
-          cat > settings.gradle.kts << 'EOF'
-          pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
-          dependencyResolutionManagement {
-              repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
-              repositories { google(); mavenCentral() }
-          }
-          rootProject.name = "NexusDrive"
-          include(":app")
-          EOF
-
-          cat > build.gradle.kts << 'EOF'
-          plugins {
-              id("com.android.application") version "8.2.2" apply false
-              id("org.jetbrains.kotlin.android") version "1.9.22" apply false
-          }
-          EOF
-
-          cat > gradle.properties << 'EOF'
-          org.gradle.jvmargs=-Xmx4096m
-          android.useAndroidX=true
-          android.nonTransitiveRClass=true
-          EOF
-
-          cat > app/build.gradle.kts << 'EOF'
-          plugins {
-              id("com.android.application")
-              id("org.jetbrains.kotlin.android")
-          }
-          android {
-              namespace = "com.nexus.drive"
-              compileSdk = 34
-              defaultConfig {
-                  applicationId = "com.nexus.drive"
-                  minSdk = 26
-                  targetSdk = 34
-                  versionCode = 1
-                  versionName = "1.0"
-              }
-              compileOptions {
-                  sourceCompatibility = JavaVersion.VERSION_17
-                  targetCompatibility = JavaVersion.VERSION_17
-              }
-              kotlinOptions { jvmTarget = "17" }
-          }
-          dependencies {
-              implementation("androidx.core:core-ktx:1.12.0")
-              implementation("androidx.appcompat:appcompat:1.6.1")
-              implementation("androidx.car.app:app:1.4.0")
-              implementation("androidx.car.app:app-automotive:1.4.0")
-          }
-          EOF
-
-          cat > app/src/main/AndroidManifest.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-              <application
-                  android:icon="@drawable/ic_nexus_logo"
-                  android:label="@string/app_name"
-                  android:theme="@style/Theme.Nexus">
-                  <service android:name=".service.FuturisticCarAppService" android:exported="true">
-                      <intent-filter>
-                          <action android:name="androidx.car.app.CarAppService"/>
-                      </intent-filter>
-                  </service>
-                  <meta-data android:name="androidx.car.app.minCarApiLevel" android:value="1"/>
-                  <meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc"/>
-              </application>
-          </manifest>
-          EOF
-
-          cat > app/src/main/res/xml/automotive_app_desc.xml << 'EOF'
-          <?xml version="1.0" encoding="utf-8"?>
-          <automotiveApp><uses name="template"/></automotiveApp>
-          EOF
-
-          cat > app/src/main/res/values/strings.xml << 'EOF'
-          <resources><string name="app_name">NEXUS DRIVE</string></resources>
-          EOF
-
-          cat > app/src/main/res/values/themes.xml << 'EOF'
-          <resources>
-              <style name="Theme.Nexus" parent="Theme.AppCompat.DayNight.NoActionBar"/>
-          </resources>
-          EOF
-
-          cat > app/src/main/res/drawable/ic_nexus_logo.xml << 'EOF'
-          <vector xmlns:android="http://schemas.android.com/apk/res/android"
-              android:width="108dp" android:height="108dp"
-              android:viewportWidth="108" android:viewportHeight="108">
-              <path android:fillColor="#0D1117" android:pathData="M0,0h108v108h-108z"/>
-              <path android:fillColor="#00E5FF" android:pathData="M54,14 L88,34 L88,74 L54,94 L20,74 L20,34 Z"/>
-          </vector>
-          EOF
-
-          cat > app/src/main/java/com/nexus/drive/service/FuturisticCarAppService.kt << 'EOF'
-          package com.nexus.drive.service
-          import androidx.car.app.*
-          import androidx.car.app.validation.HostValidator
-          class FuturisticCarAppService : CarAppService() {
-              override fun createHostValidator() = HostValidator.ALLOW_ALL_HOSTS_VALIDATOR
-              override fun onCreateSession(): Session = object : Session() {
-                  override fun onCreateScreen(intent: android.content.Intent): Screen = object : Screen(carContext) {
-                      override fun onGetTemplate(): Template = GridTemplate.Builder()
-                          .setHeader(Header.Builder().setTitle("⚡ NEXUS DRIVE").build())
-                          .setSingleList(ItemList.Builder()
-                              .addItem(Item.Builder().setTitle("🗺️ Navigasi").setText("Aktif").build())
-                              .addItem(Item.Builder().setTitle("🎵 Media").setText("Synthwave").build())
-                              .addItem(Item.Builder().setTitle("📻 Radio").setText("Online").build())
-                              .build())
-                          .build()
-                  }
-              }
-          }
-          EOF
-
-      - name: Setup Gradle
-        uses: gradle/gradle-build-action@v2
-
-      - name: Build Debug APK
-        run: gradle assembleDebug
-
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: nexus-drive-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: "**/*.apk"
