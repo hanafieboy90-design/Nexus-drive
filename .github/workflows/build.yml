@@ -17,25 +17,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: 'gradle'
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          api-level: 34
-          build-tools: 34.0.0
 
-      - name: Accept Android SDK Licenses
+      - name: Accept Android SDK Licenses & Install Packages
         run: |
-          set -e
-          mkdir -p "$ANDROID_HOME/licenses"
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools" > /dev/null
-
-      - name: Setup Gradle
-        uses: gradle/actions/setup-gradle@v3
+          set -euo pipefail
+          SDK_DIR="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          mkdir -p "$SDK_DIR/licenses"
+          yes | sdkmanager --sdk_root="$SDK_DIR" --licenses > /dev/null || true
+          sdkmanager --sdk_root="$SDK_DIR" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" > /dev/null
 
       - name: Ensure Gradle Wrapper
         run: |
+          set -euo pipefail
           if [ ! -f ./gradlew ]; then
             gradle wrapper --gradle-version 8.5 --distribution-type bin
           fi
