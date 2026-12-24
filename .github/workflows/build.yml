@@ -46,6 +46,7 @@ jobs:
               <WebView android:id="@+id/web" android:layout_width="match_parent" android:layout_height="match_parent"/>
           </FrameLayout>
           XML
+          rm -rf app/src/main/res/layout/activity_main.xml app/src/main/java/com/nexus/drive/MainActivity.kt
           cat <<'KT' > app/src/main/java/com/nexus/drive/MainActivity.kt
           package com.nexus.drive
           import android.annotation.SuppressLint
